@@ -1,0 +1,42 @@
+spring:
+  application:
+    name: bin-service
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+bin:
+  download:
+    directory: ${BIN_DATA_DIR:./data/bin}
+  sftp:
+    # Fiserv SFTP server. Leave the host blank to disable downloading.
+    host: ${FISERV_SFTP_HOST:}
+    port: ${FISERV_SFTP_PORT:22}
+    username: ${FISERV_SFTP_USERNAME:}
+    # Key and/or password authentication; set whichever Fiserv gave you.
+    private-key: ${FISERV_SFTP_PRIVATE_KEY:}
+    private-key-passphrase: ${FISERV_SFTP_PRIVATE_KEY_PASSPHRASE:}
+    password: ${FISERV_SFTP_PASSWORD:}
+    # Must contain the server's host key; unknown or changed keys are rejected.
+    known-hosts: ${FISERV_SFTP_KNOWN_HOSTS:${user.home}/.ssh/known_hosts}
+    remote-directory: ${FISERV_SFTP_REMOTE_DIR:}
+    # Glob for the BIN file name; the most recently modified match is downloaded.
+    file-pattern: ${FISERV_SFTP_FILE_PATTERN:*}
+    connect-timeout: 30s
+  schedule:
+    # Every Monday at 06:00. Fields: second minute hour day-of-month month day-of-week.
+    cron: "0 0 6 * * MON"
+    zone: America/Los_Angeles
+    on-startup: true
+  # Encoding of the BIN file. Fixed-width positions are counted in characters.
+  charset: UTF-8
