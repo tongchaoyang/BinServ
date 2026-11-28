@@ -59,7 +59,6 @@ public class BinController {
         Map<String, Object> status = new LinkedHashMap<>();
         status.put("records", snapshot.bins().size());
         status.put("fileDate", snapshot.fileDate());
-        status.put("loadedAt", snapshot.loadedAt());
         status.put("source", snapshot.source());
         return status;
     }

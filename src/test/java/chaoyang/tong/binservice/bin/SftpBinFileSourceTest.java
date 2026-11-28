@@ -80,7 +80,7 @@ class SftpBinFileSourceTest {
         remoteFile("README.csv", "not a BIN file", "2026-11-30T12:00:00Z");
 
         SftpBinFileSource source = source("secret", "BIN_*.txt");
-        Path file = source.fetch();
+        Path file = source.fetchIfNewer(null).orElseThrow();
 
         assertThat(file).isEqualTo(localDir.resolve("bin-2026-11-30.txt"));
         assertThat(Files.readString(file)).isEqualTo(NEWER);
@@ -88,6 +88,28 @@ class SftpBinFileSourceTest {
         assertThat(new BinFileParser().parse(file).getBins())
                 .singleElement()
                 .satisfies(bin -> assertThat(bin.bankName()).isEqualTo("Newer Bank"));
+    }
+
+    @Test
+    void keepsServerModificationTime() throws Exception {
+        remoteFile("BIN_20261130.txt", NEWER, "2026-11-30T10:00:00Z");
+
+        Path file = source("secret", "BIN_*.txt").fetchIfNewer(null).orElseThrow();
+
+        assertThat(Files.getLastModifiedTime(file)).isEqualTo(FileTime.from(Instant.parse("2026-11-30T10:00:00Z")));
+    }
+
+    @Test
+    void downloadsOnlyWhenServerHasNewerFile() throws Exception {
+        remoteFile("BIN_20261123.txt", OLDER, "2026-11-23T10:00:00Z");
+        SftpBinFileSource source = source("secret", "BIN_*.txt");
+        FileTime loaded = Files.getLastModifiedTime(source.fetchIfNewer(null).orElseThrow());
+
+        assertThat(source.fetchIfNewer(loaded)).isEmpty();
+
+        remoteFile("BIN_20261130.txt", NEWER, "2026-11-30T10:00:00Z");
+        Path file = source.fetchIfNewer(loaded).orElseThrow();
+        assertThat(Files.readString(file)).isEqualTo(NEWER);
     }
 
     @Test
@@ -101,7 +123,7 @@ class SftpBinFileSourceTest {
         SftpBinFileSource.Settings settings = new SftpBinFileSource.Settings(
                 "127.0.0.1", server.getPort(), "fiserv", keyFile, null, null, knownHosts,
                 "/outbound/", "BIN_*.txt", Duration.ofSeconds(10));
-        Path file = new SftpBinFileSource(settings, localDir, CLOCK).fetch();
+        Path file = new SftpBinFileSource(settings, localDir, CLOCK).fetchIfNewer(null).orElseThrow();
 
         assertThat(Files.readString(file)).isEqualTo(NEWER);
     }
@@ -113,7 +135,7 @@ class SftpBinFileSourceTest {
         generator.initialize(2048);
         knownHosts = writeKnownHosts(generator.generateKeyPair().getPublic());
 
-        assertThatThrownBy(() -> source("secret", "BIN_*.txt").fetch()).isInstanceOf(IOException.class);
+        assertThatThrownBy(() -> source("secret", "BIN_*.txt").fetchIfNewer(null)).isInstanceOf(IOException.class);
         assertThat(localFiles()).isEmpty();
     }
 
@@ -121,14 +143,14 @@ class SftpBinFileSourceTest {
     void rejectsWrongPassword() {
         remoteFile("BIN_20261130.txt", NEWER, "2026-11-30T10:00:00Z");
 
-        assertThatThrownBy(() -> source("wrong", "BIN_*.txt").fetch()).isInstanceOf(IOException.class);
+        assertThatThrownBy(() -> source("wrong", "BIN_*.txt").fetchIfNewer(null)).isInstanceOf(IOException.class);
     }
 
     @Test
     void failsWhenNoFileMatches() throws IOException {
         remoteFile("README.csv", "not a BIN file", "2026-11-30T12:00:00Z");
 
-        assertThatThrownBy(() -> source("secret", "BIN_*.txt").fetch())
+        assertThatThrownBy(() -> source("secret", "BIN_*.txt").fetchIfNewer(null))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("No file matching 'BIN_*.txt'");
         assertThat(localFiles()).isEmpty();
@@ -138,7 +160,7 @@ class SftpBinFileSourceTest {
     void failsWithoutKnownHostsFile() {
         knownHosts = tmp.resolve("missing_known_hosts");
 
-        assertThatThrownBy(() -> source("secret", "BIN_*.txt").fetch())
+        assertThatThrownBy(() -> source("secret", "BIN_*.txt").fetchIfNewer(null))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("known_hosts file not found");
     }

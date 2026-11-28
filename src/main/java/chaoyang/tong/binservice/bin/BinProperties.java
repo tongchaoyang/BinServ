@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** Settings under {@code bin.*} in application.yml. */
 @ConfigurationProperties(prefix = "bin")
-public record BinProperties(Download download, Sftp sftp, Schedule schedule, Charset charset) {
+public record BinProperties(Download download, Sftp sftp, Charset charset) {
 
     public BinProperties {
         if (charset == null) {
@@ -15,8 +15,27 @@ public record BinProperties(Download download, Sftp sftp, Schedule schedule, Cha
         }
     }
 
-    /** @param directory where downloaded files are kept */
-    public record Download(String directory) {
+    /**
+     * @param directory         where downloaded files are kept
+     * @param checkInterval     how often to check Fiserv for a newer file, counted from startup
+     * @param retryInitialDelay first wait before retrying a failed download at startup, when there is
+     *                          no local file; each later wait is twice as long
+     * @param retryMaxDelay     longest wait between those retries
+     */
+    public record Download(String directory, Duration checkInterval, Duration retryInitialDelay,
+            Duration retryMaxDelay) {
+
+        public Download {
+            if (checkInterval == null) {
+                checkInterval = Duration.ofDays(7);
+            }
+            if (retryInitialDelay == null) {
+                retryInitialDelay = Duration.ofMinutes(1);
+            }
+            if (retryMaxDelay == null) {
+                retryMaxDelay = Duration.ofHours(1);
+            }
+        }
     }
 
     /**
@@ -42,13 +61,5 @@ public record BinProperties(Download download, Sftp sftp, Schedule schedule, Cha
             String remoteDirectory,
             String filePattern,
             Duration connectTimeout) {
-    }
-
-    /**
-     * @param cron      when to download, in Spring's 6-field cron format
-     * @param zone      time zone for {@code cron}
-     * @param onStartup also refresh when the service starts
-     */
-    public record Schedule(String cron, String zone, boolean onStartup) {
     }
 }

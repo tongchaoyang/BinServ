@@ -18,6 +18,12 @@ management:
 bin:
   download:
     directory: ${BIN_DATA_DIR:./data/bin}
+    # How often to check Fiserv for a newer BIN file, counted from when the service starts.
+    check-interval: ${BIN_CHECK_INTERVAL:7d}
+    # If there is no local BIN file at startup and the download fails, retry after this long,
+    # doubling the wait each time up to retry-max-delay, until a download succeeds.
+    retry-initial-delay: ${BIN_RETRY_INITIAL_DELAY:1m}
+    retry-max-delay: ${BIN_RETRY_MAX_DELAY:1h}
   sftp:
     # Fiserv SFTP server. Leave the host blank to disable downloading.
     host: ${FISERV_SFTP_HOST:}
@@ -33,10 +39,5 @@ bin:
     # Glob for the BIN file name; the most recently modified match is downloaded.
     file-pattern: ${FISERV_SFTP_FILE_PATTERN:*}
     connect-timeout: 30s
-  schedule:
-    # Every Monday at 06:00. Fields: second minute hour day-of-month month day-of-week.
-    cron: "0 0 6 * * MON"
-    zone: America/Los_Angeles
-    on-startup: true
   # Encoding of the BIN file. Fixed-width positions are counted in characters.
   charset: UTF-8

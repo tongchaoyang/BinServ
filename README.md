@@ -1,6 +1,8 @@
 # bin-service
 
-Spring Boot 4.2 microservice (Java 25, Maven).
+Global BIN lookup service. It's a microservice developed with Java 25 and Spring Boot 4.2 microservice. It tries to download a BIN file from Fiserv weekly if there is a new one. It serves looking up with bank card number as string. 
+
+Copyright is reserved for the author.
 
 ## Run
 
@@ -17,13 +19,18 @@ Spring Boot 4.2 microservice (Java 25, Maven).
   card number (spaces and dashes allowed). 400 if invalid, 404 if no range matches. The number is sent
   in the body so it stays out of access logs.
 - `GET /api/v1/bins/{prefix}`: the BIN record for a 6 to 11 digit card prefix (404 if none)
-- `GET /api/v1/bins/status`: how many records are loaded, the file date, when it was loaded, and from which file
+- `GET /api/v1/bins/status`: how many records are loaded, the file date, and from which file
 - `GET /actuator/health`: health check, plus `/actuator/health/liveness` and `/readiness`
 
 ## BIN file
 
-The service downloads Fiserv's BIN file over SFTP weekly (Mondays 06:00 Pacific by default, and at
-startup), parses it into `BIN` objects and keeps the latest list in memory. Set:
+At startup the service loads the newest BIN file in `./data/bin`; only if there is none, or it can't be
+read, does it download one from Fiserv over SFTP. If that download fails, it retries after 1 minute,
+doubling the wait each time up to 1 hour (`BIN_RETRY_INITIAL_DELAY`, `BIN_RETRY_MAX_DELAY`), until a
+download succeeds. From then on it checks Fiserv every 7 days, counted
+from startup (`BIN_CHECK_INTERVAL`, e.g. `7d`), and downloads the newest file only if it was modified
+after the one in use. Downloaded files keep the server's modification time, so this works across
+restarts. Set:
 
     export FISERV_SFTP_HOST=sftp.example.com
     export FISERV_SFTP_USERNAME=...
@@ -35,8 +42,8 @@ The server's host key must be in `~/.ssh/known_hosts` (or `FISERV_SFTP_KNOWN_HOS
 changed host keys are rejected. To add it: `ssh-keyscan -p 22 sftp.example.com >> ~/.ssh/known_hosts`,
 then check its fingerprint with Fiserv.
 
-Files are saved to `./data/bin/bin-YYYY-MM-DD.txt` (`BIN_DATA_DIR` to change). If a download fails,
-the previous list stays loaded; at startup the newest saved file is used instead.
+Files are saved to `./data/bin/bin-YYYY-MM-DD.txt` (`BIN_DATA_DIR` to change). If a download fails or
+the file can't be parsed, the loaded list stays in use and the bad file is not kept.
 
 The file is fixed-width, 250 characters per line: an `H` header with the file date, one `D` record
 per prefix or prefix range, and a `T` trailer with the record count. Field positions are in

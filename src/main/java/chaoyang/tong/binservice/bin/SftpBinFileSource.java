@@ -15,6 +15,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
@@ -32,10 +33,11 @@ import org.apache.sshd.sftp.client.SftpClientFactory;
 /**
  * Downloads the BIN file from Fiserv's SFTP server.
  *
- * <p>It lists {@code remoteDirectory}, picks the most recently modified regular file whose name
- * matches {@code filePattern} (a glob such as {@code BIN_*.txt}), and saves it locally as
- * {@code bin-YYYY-MM-DD.txt}. The file is written to a temporary name and only moved into place once
- * its size matches the remote size, so a broken transfer never replaces the last good file.
+ * <p>It lists {@code remoteDirectory} and picks the most recently modified regular file whose name
+ * matches {@code filePattern} (a glob such as {@code BIN_*.txt}). If that file is newer than the one
+ * in use, it is saved locally as {@code bin-YYYY-MM-DD.txt} with the server's last-modified time.
+ * The file is written to a temporary name and only moved into place once its size matches the
+ * remote size, so a broken transfer never replaces the last good file.
  *
  * <p>The server's host key must be listed in {@code knownHosts}; unknown or changed keys are
  * rejected. Authentication uses the configured private key (RSA, ECDSA or Ed25519), a password, or
@@ -84,7 +86,7 @@ public final class SftpBinFileSource implements BinSource {
     }
 
     @Override
-    public Path fetch() throws IOException {
+    public Optional<Path> fetchIfNewer(FileTime since) throws IOException {
         if (!isConfigured()) {
             throw new IllegalStateException("SFTP host is not configured (bin.sftp.host)");
         }
@@ -103,7 +105,13 @@ public final class SftpBinFileSource implements BinSource {
         try (ClientSession session = connect(client)) {
             try (SftpClient sftp = SftpClientFactory.instance().createSftpClient(session)) {
                 SftpClient.DirEntry latest = findLatest(sftp);
-                return download(sftp, remotePath(latest.getFilename()), latest.getAttributes().getSize());
+                FileTime modified = modifyTime(latest);
+                if (since != null && modified.compareTo(since) <= 0) {
+                    return Optional.empty();
+                }
+                Path file = download(sftp, remotePath(latest.getFilename()), latest.getAttributes().getSize());
+                Files.setLastModifiedTime(file, modified);
+                return Optional.of(file);
             }
         } finally {
             client.stop();
