@@ -19,12 +19,12 @@ public class BinRefreshJob {
 
     private static final Logger log = LoggerFactory.getLogger(BinRefreshJob.class);
 
-    private final BinFileSource source;
+    private final BinSource source;
     private final BinFileParser parser;
     private final BinStore store;
     private final BinProperties properties;
 
-    BinRefreshJob(BinFileSource source, BinFileParser parser, BinStore store, BinProperties properties) {
+    BinRefreshJob(BinSource source, BinFileParser parser, BinStore store, BinProperties properties) {
         this.source = source;
         this.parser = parser;
         this.store = store;
@@ -47,19 +47,19 @@ public class BinRefreshJob {
     }
 
     /** Downloads the latest file, parses it and makes it the current list. */
-    public synchronized BinFile refresh() throws IOException, InterruptedException {
+    public synchronized Bins refresh() throws IOException, InterruptedException {
         Path file = source.fetch();
         return load(file);
     }
 
-    private BinFile load(Path file) throws IOException {
-        BinFile parsed = parser.parse(file);
-        if (parsed.bins().isEmpty()) {
+    private Bins load(Path file) throws IOException {
+        Bins parsed = parser.parse(file);
+        if (parsed.getBins().isEmpty()) {
             throw new BinFileFormatException("BIN file has no valid records: " + file);
         }
         store.replace(parsed, file.getFileName().toString());
         log.info("Loaded {} BIN records dated {} from {} ({} skipped)",
-                parsed.bins().size(), parsed.fileDate(), file, parsed.skipped());
+                parsed.getBins().size(), parsed.fileDate(), file, parsed.skipped());
         return parsed;
     }
 

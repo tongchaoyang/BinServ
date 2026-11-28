@@ -41,7 +41,7 @@ import org.apache.sshd.sftp.client.SftpClientFactory;
  * rejected. Authentication uses the configured private key (RSA, ECDSA or Ed25519), a password, or
  * both; keys in the service user's {@code ~/.ssh} are not used.
  */
-public final class SftpBinFileSource implements BinFileSource {
+public final class SftpBinFileSource implements BinSource {
 
     static final String FILE_PREFIX = "bin-";
     static final String FILE_SUFFIX = ".txt";

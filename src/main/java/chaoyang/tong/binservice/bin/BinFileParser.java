@@ -20,14 +20,14 @@ import java.util.Map;
 
 /**
  * Parses the Fiserv BIN file, a fixed-width file of header, detail and trailer records laid out as
- * described in {@link BinRecordLayout}, into {@link BIN} objects.
+ * described in {@link BinRecordLayout}, into {@link Bin} objects.
  *
  * <p>The file is rejected if it has no header, no trailer, or a trailer count that differs from the
  * number of detail records: any of these means the download was cut short or the file was altered.
  * It is also rejected if the detail records are not sorted by low prefix as text, since lookups rely
  * on that order for binary search.
  * Detail lines whose prefixes aren't digits, or whose range is reversed, are skipped and counted in
- * {@link BinFile#skipped()}; they still count toward the trailer total.
+ * {@link Bins#skipped()}; they still count toward the trailer total.
  */
 public final class BinFileParser {
 
@@ -46,18 +46,18 @@ public final class BinFileParser {
         this.charset = charset;
     }
 
-    public BinFile parse(Path file) throws IOException {
+    public Bins parse(Path file) throws IOException {
         try (Reader reader = new InputStreamReader(Files.newInputStream(file), charset)) {
             return parse(reader);
         }
     }
 
-    public BinFile parse(Reader reader) throws IOException {
+    public Bins parse(Reader reader) throws IOException {
         BufferedReader in = reader instanceof BufferedReader b ? b : new BufferedReader(reader);
 
         LocalDate fileDate = null;
         Long trailerCount = null;
-        List<BIN> bins = new ArrayList<>();
+        List<Bin> bins = new ArrayList<>();
         String previousLow = null;
         int skipped = 0;
         int lineNo = 0;
@@ -82,7 +82,7 @@ public final class BinFileParser {
                     fileDate = parseFileDate(line);
                 }
                 case DETAIL -> {
-                    BIN bin = toBin(line);
+                    Bin bin = toBin(line);
                     if (bin != null) {
                         if (previousLow != null && bin.lowPrefix().compareTo(previousLow) < 0) {
                             throw new BinFileFormatException("BIN file is not sorted by low prefix at line "
@@ -122,7 +122,7 @@ public final class BinFileParser {
             LOG.log(System.Logger.Level.WARNING, "Skipped {0} of {1} BIN file records",
                     String.valueOf(skipped), String.valueOf(details));
         }
-        return new BinFile(fileDate, bins, skipped);
+        return new Bins(fileDate, bins, skipped);
     }
 
     private static LocalDate parseFileDate(String line) throws BinFileFormatException {
@@ -136,19 +136,19 @@ public final class BinFileParser {
 
     private static long parseRecordCount(String line) throws BinFileFormatException {
         String value = RECORD_COUNT.read(line);
-        if (!BIN.isDigits(value)) {
+        if (!Bin.isDigits(value)) {
             throw new BinFileFormatException("BIN file trailer has an invalid record count: '" + value + "'");
         }
         return Long.parseLong(value);
     }
 
-    private static BIN toBin(String line) {
+    private static Bin toBin(String line) {
         String low = LOW_PREFIX.read(line);
         String high = HIGH_PREFIX.read(line);
         if (high.isEmpty()) {
             high = low;
         }
-        if (!BIN.isDigits(low) || !BIN.isDigits(high)) {
+        if (!Bin.isDigits(low) || !Bin.isDigits(high)) {
             return null;
         }
         if (low.compareTo(high) > 0) {
@@ -160,7 +160,7 @@ public final class BinFileParser {
             fields.put(field.name(), field.read(line));
         }
         Integer prefixLength = number(fields.get(PREFIX_LENGTH.name()));
-        return new BIN(
+        return new Bin(
                 low,
                 high,
                 prefixLength == null ? 0 : prefixLength,
@@ -176,7 +176,7 @@ public final class BinFileParser {
     }
 
     private static Integer number(String value) {
-        return BIN.isDigits(value) ? Integer.valueOf(value) : null;
+        return Bin.isDigits(value) ? Integer.valueOf(value) : null;
     }
 
     private static LocalDate date(String yymmdd) {

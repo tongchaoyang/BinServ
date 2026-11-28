@@ -1,25 +1,25 @@
 package chaoyang.tong.binservice.bin;
 
 import java.time.LocalDate;
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
 /**
  * A parsed BIN file: its date, its detail records in file order, and binary search over them.
  *
- * <p>The records are sorted by {@code lowPrefix} as text, as in the Fiserv file. Prefixes and card
- * numbers are compared as plain strings, so a prefix sorts before every card number that starts with
- * it. {@link Arrays#binarySearch(Object[], Object)} gives the position of a card number among the low
- * prefixes; the record just before that position is the only one that can contain it, and
- * {@link BIN#matches(String)} checks that it does.
+ * <p>The records are sorted by {@code lowPrefix} as text, as in the Fiserv file, which is also the
+ * natural order of {@link Bin}. Prefixes and card numbers are compared as plain strings, so a prefix
+ * sorts before every card number that starts with it. {@link Collections#binarySearch(List, Object)}
+ * gives the position of a card number among the records; the record just before that position is
+ * the only one that can contain it, and {@link Bin#matches(String)} checks that it does.
  */
-public final class BinFile {
+public final class Bins {
 
     private final LocalDate fileDate;
-    private final List<BIN> bins;
+    private final List<Bin> bins;
     private final int skipped;
-    private final String[] lowPrefixes;
 
     /**
      * @param fileDate date from the header record
@@ -27,16 +27,15 @@ public final class BinFile {
      *                 rejects files that aren't
      * @param skipped  detail lines that couldn't be parsed and were left out
      */
-    public BinFile(LocalDate fileDate, List<BIN> bins, int skipped) {
+    public Bins(LocalDate fileDate, List<Bin> bins, int skipped) {
         this.fileDate = fileDate;
-        this.bins = List.copyOf(bins);
+        this.bins = Collections.unmodifiableList(new ArrayList<>(bins));
         this.skipped = skipped;
-        this.lowPrefixes = this.bins.stream().map(BIN::lowPrefix).toArray(String[]::new);
     }
 
     /** An empty file, before anything has been loaded. */
-    public static BinFile empty() {
-        return new BinFile(null, List.of(), 0);
+    public static Bins empty() {
+        return new Bins(null, List.of(), 0);
     }
 
     /** Date from the header record. */
@@ -44,8 +43,8 @@ public final class BinFile {
         return fileDate;
     }
 
-    /** The detail records, in file order. */
-    public List<BIN> bins() {
+    /** The detail records, in file order. The list is unmodifiable. */
+    public List<Bin> getBins() {
         return bins;
     }
 
@@ -54,23 +53,18 @@ public final class BinFile {
         return skipped;
     }
 
-    /** The detail records as an array. */
-    public BIN[] toArray() {
-        return bins.toArray(BIN[]::new);
-    }
-
     /** Finds the record for a card number. Returns empty for anything that isn't all digits. */
-    public Optional<BIN> find(String cardNumber) {
-        if (!BIN.isDigits(cardNumber)) {
+    public Optional<Bin> find(String cardNumber) {
+        if (!Bin.isDigits(cardNumber)) {
             return Optional.empty();
         }
-        int result = Arrays.binarySearch(lowPrefixes, cardNumber);
+        int result = Collections.binarySearch(bins, Bin.of(cardNumber, cardNumber, null));
         // Exact hit, or the record before the insertion point: the last lowPrefix <= cardNumber.
         int candidate = result >= 0 ? result : -result - 2;
         if (candidate < 0) {
             return Optional.empty();
         }
-        BIN bin = bins.get(candidate);
+        Bin bin = bins.get(candidate);
         return bin.matches(cardNumber) ? Optional.of(bin) : Optional.empty();
     }
 }

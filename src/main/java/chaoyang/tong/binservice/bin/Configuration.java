@@ -5,13 +5,12 @@ import java.time.Clock;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
-@Configuration(proxyBeanMethods = false)
+@org.springframework.context.annotation.Configuration(proxyBeanMethods = false)
 @EnableScheduling
 @EnableConfigurationProperties(BinProperties.class)
-class BinConfiguration {
+class Configuration {
 
     @Bean
     BinFileParser binFileParser(BinProperties properties) {
@@ -24,7 +23,7 @@ class BinConfiguration {
     }
 
     @Bean
-    BinFileSource binFileSource(BinProperties properties) {
+    BinSource binFileSource(BinProperties properties) {
         BinProperties.Sftp sftp = properties.sftp();
         SftpBinFileSource.Settings settings = new SftpBinFileSource.Settings(
                 sftp.host(),

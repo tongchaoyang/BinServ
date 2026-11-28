@@ -14,7 +14,7 @@ import java.util.List;
  *
  * <p>These positions were worked out from a sample file, not from a Fiserv specification. Fields
  * whose meaning isn't known yet are named after their start position ({@code field101}); they are
- * still kept in {@link BIN#fields()}. When Fiserv's record layout is available, rename them here.
+ * still kept in {@link Bin#fields()}. When Fiserv's record layout is available, rename them here.
  */
 public final class BinRecordLayout {
 

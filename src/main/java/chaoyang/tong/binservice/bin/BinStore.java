@@ -10,31 +10,26 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class BinStore {
 
     /** The loaded records, the file's own date, when it was loaded, and which file it came from. */
-    public record Snapshot(List<BIN> bins, LocalDate fileDate, Instant loadedAt, String source) {
+    public record Snapshot(List<Bin> bins, LocalDate fileDate, Instant loadedAt, String source) {
     }
 
-    private record State(BinFile file, Instant loadedAt, String source) {
+    private record State(Bins bins, Instant loadedAt, String source) {
     }
 
-    private final AtomicReference<State> current = new AtomicReference<>(new State(BinFile.empty(), null, null));
+    private final AtomicReference<State> current = new AtomicReference<>(new State(Bins.empty(), null, null));
 
     /** Makes {@code file} the current BIN file. */
-    public void replace(BinFile file, String source) {
+    public void replace(Bins file, String source) {
         current.set(new State(file, Instant.now(), source));
     }
 
     public Snapshot snapshot() {
         State state = current.get();
-        return new Snapshot(state.file().bins(), state.file().fileDate(), state.loadedAt(), state.source());
-    }
-
-    /** The BIN array from the latest file. */
-    public BIN[] toArray() {
-        return current.get().file().toArray();
+        return new Snapshot(state.bins().getBins(), state.bins().fileDate(), state.loadedAt(), state.source());
     }
 
     /** Finds the record for a card number or card prefix by binary search on {@code lowPrefix}. */
-    public Optional<BIN> lookup(String cardNumber) {
-        return current.get().file().find(cardNumber);
+    public Optional<Bin> lookup(String cardNumber) {
+        return current.get().bins().find(cardNumber);
     }
 }

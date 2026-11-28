@@ -22,17 +22,16 @@ class BinFileParserTest {
 
     @Test
     void parsesSampleFile() throws IOException {
-        BinFile file = parser.parse(SAMPLE);
+        Bins file = parser.parse(SAMPLE);
 
         assertThat(file.fileDate()).isEqualTo(LocalDate.of(2022, 3, 13));
-        assertThat(file.bins()).hasSize(120);
+        assertThat(file.getBins()).hasSize(120);
         assertThat(file.skipped()).isZero();
-        assertThat(file.toArray()).hasSize(120);
     }
 
     @Test
     void readsAllFieldsOfARangeRecord() throws IOException {
-        BIN bin = record("40133101");
+        Bin bin = record("40133101");
 
         assertThat(bin.lowPrefix()).isEqualTo("40133101");
         assertThat(bin.highPrefix()).isEqualTo("40133109");
@@ -40,9 +39,9 @@ class BinFileParserTest {
         assertThat(bin.cardNumberLength()).isEqualTo(16);
         assertThat(bin.bankName()).isEqualTo("NETWORK ONLY");
         assertThat(bin.country()).isEqualTo("USA");
-        assertThat(bin.network()).isEqualTo(BIN.Network.NETWORK_ONLY);
+        assertThat(bin.network()).isEqualTo(Bin.Network.NETWORK_ONLY);
         assertThat(bin.cardTypeCode()).isNull();
-        assertThat(bin.fundingType()).isEqualTo(BIN.FundingType.UNKNOWN);
+        assertThat(bin.fundingType()).isEqualTo(Bin.FundingType.UNKNOWN);
         assertThat(bin.lastUpdated()).isEqualTo(LocalDate.of(2021, 3, 29));
         assertThat(bin.fields())
                 .hasSize(BinRecordLayout.DETAIL_FIELDS.size())
@@ -51,42 +50,42 @@ class BinFileParserTest {
 
     @Test
     void mapsNetworksAndCardTypes() throws IOException {
-        List<BIN> bins = parser.parse(SAMPLE).bins();
+        List<Bin> bins = parser.parse(SAMPLE).getBins();
 
-        assertThat(countBy(bins, BIN::network)).isEqualTo(Map.of(
-                BIN.Network.VISA, 35L, BIN.Network.MASTERCARD, 47L, BIN.Network.NETWORK_ONLY, 20L,
-                BIN.Network.DISCOVER, 11L, BIN.Network.AMEX, 7L));
-        assertThat(countBy(bins, BIN::fundingType)).isEqualTo(Map.of(
-                BIN.FundingType.CREDIT, 47L, BIN.FundingType.DEBIT, 26L, BIN.FundingType.PREPAID, 22L,
-                BIN.FundingType.UNKNOWN, 25L));
-        assertThat(record("401317000").fundingType()).isEqualTo(BIN.FundingType.DEBIT);
-        assertThat(record("222635").fundingType()).isEqualTo(BIN.FundingType.PREPAID);
+        assertThat(countBy(bins, Bin::network)).isEqualTo(Map.of(
+                Bin.Network.VISA, 35L, Bin.Network.MASTERCARD, 47L, Bin.Network.NETWORK_ONLY, 20L,
+                Bin.Network.DISCOVER, 11L, Bin.Network.AMEX, 7L));
+        assertThat(countBy(bins, Bin::fundingType)).isEqualTo(Map.of(
+                Bin.FundingType.CREDIT, 47L, Bin.FundingType.DEBIT, 26L, Bin.FundingType.PREPAID, 22L,
+                Bin.FundingType.UNKNOWN, 25L));
+        assertThat(record("401317000").fundingType()).isEqualTo(Bin.FundingType.DEBIT);
+        assertThat(record("222635").fundingType()).isEqualTo(Bin.FundingType.PREPAID);
     }
 
     @Test
     void readsOptionalFields() throws IOException {
-        BIN mastercard = record("222635");
+        Bin mastercard = record("222635");
         assertThat(mastercard.bankName()).isEqualTo("METABANK, NATIONAL ASSOCIATION");
         assertThat(mastercard.currencyCode()).isEqualTo("840");
 
-        BIN amex = record("340000");
+        Bin amex = record("340000");
         assertThat(amex.bankName()).isNull();
         assertThat(amex.country()).isNull();
         assertThat(amex.cardNumberLength()).isEqualTo(15);
 
-        BIN discover = record("300000");
+        Bin discover = record("300000");
         assertThat(discover.highPrefix()).isEqualTo("305990");
         assertThat(discover.maxCardNumberLength()).isEqualTo(19);
 
-        BIN twelveDigit = record("401919000000");
+        Bin twelveDigit = record("401919000000");
         assertThat(twelveDigit.prefixLength()).isEqualTo(12);
     }
 
     @Test
     void readsEveryPrefixLength() throws IOException {
-        List<BIN> bins = parser.parse(SAMPLE).bins();
+        List<Bin> bins = parser.parse(SAMPLE).getBins();
 
-        assertThat(bins.stream().map(BIN::prefixLength).distinct().sorted().toList())
+        assertThat(bins.stream().map(Bin::prefixLength).distinct().sorted().toList())
                 .isEqualTo(List.of(4, 5, 6, 7, 8, 9, 10, 11, 12, 13));
         assertThat(bins.stream().allMatch(bin -> bin.prefixLength() == bin.lowPrefix().length())).isTrue();
         assertThat(bins.stream().filter(bin -> !bin.lowPrefix().equals(bin.highPrefix())).count()).isEqualTo(44L);
@@ -99,27 +98,27 @@ class BinFileParserTest {
 
     @Test
     void keepsLeadingZeros() throws IOException {
-        assertThat(parser.parse(SAMPLE).bins().get(0).lowPrefix()).isEqualTo("02150201");
+        assertThat(parser.parse(SAMPLE).getBins().get(0).lowPrefix()).isEqualTo("02150201");
     }
 
     @Test
     void skipsDetailLinesWithInvalidPrefixes() throws IOException {
-        BinFile file = parse(
+        Bins file = parse(
                 header("2026-11-30"),
                 detail("400000", "400099", "Good Bank"),
                 detail("40ABCD", "400099", "Not digits"),
                 detail("400099", "400000", "Reversed"),
                 trailer(3));
 
-        assertThat(file.bins()).extracting(BIN::bankName).containsExactly("Good Bank");
+        assertThat(file.getBins()).extracting(Bin::bankName).containsExactly("Good Bank");
         assertThat(file.skipped()).isEqualTo(2);
     }
 
     @Test
     void treatsBlankHighPrefixAsSinglePrefix() throws IOException {
-        BinFile file = parse(header("2026-11-30"), detail("400000", "", "Bank"), trailer(1));
+        Bins file = parse(header("2026-11-30"), detail("400000", "", "Bank"), trailer(1));
 
-        assertThat(file.bins()).singleElement()
+        assertThat(file.getBins()).singleElement()
                 .satisfies(bin -> assertThat(bin.highPrefix()).isEqualTo("400000"));
     }
 
@@ -132,7 +131,7 @@ class BinFileParserTest {
 
     @Test
     void keepsFileOrderSortedByLowPrefixAsText() throws IOException {
-        List<String> lows = parser.parse(SAMPLE).bins().stream().map(BIN::lowPrefix).toList();
+        List<String> lows = parser.parse(SAMPLE).getBins().stream().map(Bin::lowPrefix).toList();
 
         assertThat(lows).isEqualTo(lows.stream().sorted().toList());
         assertThat(lows.get(0)).isEqualTo("02150201");
@@ -185,18 +184,18 @@ class BinFileParserTest {
                 .hasMessageContaining("empty");
     }
 
-    private BIN record(String lowPrefix) throws IOException {
-        return parser.parse(SAMPLE).bins().stream()
+    private Bin record(String lowPrefix) throws IOException {
+        return parser.parse(SAMPLE).getBins().stream()
                 .filter(bin -> bin.lowPrefix().equals(lowPrefix))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("No record with lowPrefix " + lowPrefix));
     }
 
-    private static <K> Map<K, Long> countBy(List<BIN> bins, Function<BIN, K> key) {
+    private static <K> Map<K, Long> countBy(List<Bin> bins, Function<Bin, K> key) {
         return bins.stream().collect(Collectors.groupingBy(key, Collectors.counting()));
     }
 
-    private BinFile parse(String... lines) throws IOException {
+    private Bins parse(String... lines) throws IOException {
         return parser.parse(new StringReader(String.join("\n", lines) + "\n"));
     }
 

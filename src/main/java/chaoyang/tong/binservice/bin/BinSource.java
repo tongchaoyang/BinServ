@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 /** Where the weekly BIN file comes from; {@link SftpBinFileSource} fetches it from Fiserv. */
-public interface BinFileSource {
+public interface BinSource {
 
     /** Whether enough is configured to fetch the file; when false the refresh job skips the download. */
     boolean isConfigured();

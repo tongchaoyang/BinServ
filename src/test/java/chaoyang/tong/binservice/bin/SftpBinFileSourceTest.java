@@ -85,7 +85,7 @@ class SftpBinFileSourceTest {
         assertThat(file).isEqualTo(localDir.resolve("bin-2026-11-30.txt"));
         assertThat(Files.readString(file)).isEqualTo(NEWER);
         assertThat(source.latestLocalFile()).isEqualTo(file);
-        assertThat(new BinFileParser().parse(file).bins())
+        assertThat(new BinFileParser().parse(file).getBins())
                 .singleElement()
                 .satisfies(bin -> assertThat(bin.bankName()).isEqualTo("Newer Bank"));
     }

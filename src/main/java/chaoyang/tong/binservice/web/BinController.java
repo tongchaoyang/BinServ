@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import chaoyang.tong.binservice.bin.BIN;
+import chaoyang.tong.binservice.bin.Bin;
 import chaoyang.tong.binservice.bin.BinStore;
 
 @RestController
@@ -36,7 +36,7 @@ public class BinController {
      * @return 200 with the BIN, 400 if the number isn't 12 to 19 digits, 404 if no range matches
      */
     @PostMapping("/lookup")
-    public ResponseEntity<BIN> lookupCard(@RequestBody CardLookupRequest request) {
+    public ResponseEntity<Bin> lookupCard(@RequestBody CardLookupRequest request) {
         String digits = request.cardNumber() == null ? "" : request.cardNumber().replaceAll("[\\s-]", "");
         if (!digits.matches("\\d{12,19}")) {
             return ResponseEntity.badRequest().build();
@@ -46,7 +46,7 @@ public class BinController {
 
     /** Looks up a card prefix (6 to 11 digits). For a full card number use {@code POST /lookup}. */
     @GetMapping("/{prefix}")
-    public ResponseEntity<BIN> lookup(@PathVariable String prefix) {
+    public ResponseEntity<Bin> lookup(@PathVariable String prefix) {
         if (!prefix.matches("\\d{6,11}")) {
             return ResponseEntity.badRequest().build();
         }
