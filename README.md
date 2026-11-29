@@ -1,6 +1,6 @@
 # bin-service
 
-Global BIN lookup service. It's a microservice developed with Java 25 and Spring Boot 4.2 microservice. It tries to download a BIN file from Fiserv weekly if there is a new one. It serves looking up with bank card number as string. 
+Global BIN lookup service. It's a microservice developed with Java 25 and Spring Boot 4.2 microservice. It tries to download a BIN file from Fiserv weekly if there is a new one. It serves looking up with bank card number as string and returning a BIN record as JSON object. To avoid exposing card number it uses HTTP POST instead of GET for the lookup operation. 
 
 Copyright is reserved for the author.
 
@@ -17,7 +17,7 @@ Copyright is reserved for the author.
 - `GET /api/v1/ping`: service status
 - `POST /api/v1/bins/lookup` with `{"cardNumber": "4111 1111 1111 1111"}`: the BIN record for a 12 to 19 digit
   card number (spaces and dashes allowed). 400 if invalid, 404 if no range matches. The number is sent
-  in the body so it stays out of access logs.
+  in the body so it stays out of access logs. Sample response: {"lowPrefix":"402722142","highPrefix":"402722142","prefixLength":9,"cardNumberLength":16,"maxCardNumberLength":16,"bankName":"Banco BAC San Jose S.A.","country":"CRI","networkCode":"V","cardTypeCode":"CC","currencyCode":null,"lastUpdated":"2022-02-06","fields":{"lowPrefix":"402722142","highPrefix":"402722142","prefixLength":"09","cardNumberLength":"16","bankName":"Banco BAC San Jose S.A.","country":"CRI","networkCode":"V","field101":"X","lastUpdated":"220206","field111":"","field113":"","field173":"","field175":"YYYYYYYYYYYY","field194":"","field195":"N","field196":"","field198":"N","field199":"","field201":"","field202":"","cardTypeCode":"CC","minCardNumberLength":"16","maxCardNumberLength":"16","field209":"","field210":"","currencyCode":"","field215":"","field238":"Y","field242":""},"fundingType":"CREDIT","network":"VISA"}
 - `GET /api/v1/bins/{prefix}`: the BIN record for a 6 to 11 digit card prefix (404 if none)
 - `GET /api/v1/bins/status`: how many records are loaded, the file date, and from which file
 - `GET /actuator/health`: health check, plus `/actuator/health/liveness` and `/readiness`
