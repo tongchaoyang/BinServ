@@ -1,4 +1,4 @@
-# BinServ: BIN lookup service for credit and debit cards (Java, Spring Boot)
+# BinServ: BIN lookup service for credit and debit cards
 
 BinServ is a **BIN lookup** microservice. Given a credit or debit card number, it
 returns the card's **Bank Identification Number (BIN)** record: the issuing bank, country, card
